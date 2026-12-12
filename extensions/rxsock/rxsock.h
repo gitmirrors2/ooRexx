@@ -82,6 +82,7 @@ void stemToSockAddr(RexxCallContext *context, StemManager &stem, sockaddr_in *pS
  * convert a sockaddr to a stemmed variable
  *------------------------------------------------------------------*/
 void sockAddrToStem(RexxCallContext *context, sockaddr_in *pSockAddr, StemManager &stem);
+RexxStringObject addrToString(RexxCallContext *context, in_addr addr);
 
 /*------------------------------------------------------------------
  * convert a hostent to a stemmed variable

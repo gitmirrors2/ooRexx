@@ -403,7 +403,7 @@ RexxRoutine0(RexxStringObject, SockGetHostId)
         return context->String("0.0.0.0");
     }
     ia.s_addr = (*(uint32_t *)pHostEnt->h_addr);// in network byte order already
-    return context->String(inet_ntoa(ia));
+    return addrToString(context, ia);
 #elif defined(HAVE_GETIFADDRS)
     struct ifaddrs* tifaddrs;
     if (getifaddrs(&tifaddrs)) {
@@ -430,7 +430,7 @@ RexxRoutine0(RexxStringObject, SockGetHostId)
       }
     }
     freeifaddrs(tifaddrs);
-    return context->String(inet_ntoa(ia));
+    return addrToString(context, ia);
 #elif !defined(WIN32)                                 // temporary measure to cater for all *NIXes
 #define h_addr h_addr_list[0]                 // NOTE the #else never active -> REVISE
 
@@ -459,12 +459,12 @@ RexxRoutine0(RexxStringObject, SockGetHostId)
         setErrno(context, false);
         return context->String("0.0.0.0");
     }
-    return context->String(inet_ntoa(ia));
+    return addrToString(context, ia);
 #else
     ia.s_addr = htonl(gethostid());
     // set the errno information
     setErrno(context, true);
-    return context->String(inet_ntoa(ia));
+    return addrToString(context, ia);
 #endif
 }
 

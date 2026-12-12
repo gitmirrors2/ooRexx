@@ -349,7 +349,22 @@ void sockAddrToStem(RexxCallContext *context, sockaddr_in *pSockAddr, StemManage
     /*---------------------------------------------------------------
      * set address
      *---------------------------------------------------------------*/
-    stem.setValue("ADDR", context->String(inet_ntoa(pSockAddr->sin_addr)));
+    stem.setValue("ADDR", addrToString(context, pSockAddr->sin_addr));
+}
+
+/*------------------------------------------------------------------
+ * an IPv4 address in dotted decimal, as inet_ntoa() writes it
+ * (inet_ntoa() returns a static buffer, which some systems, macOS
+ * among them, share between all threads; native routines run at the
+ * same time on several threads, so the address is formatted here)
+ *------------------------------------------------------------------*/
+RexxStringObject addrToString(RexxCallContext *context, in_addr addr)
+{
+    const unsigned char *bytes = (const unsigned char *)&addr;   // network byte order
+    char text[16];                                                // "255.255.255.255"
+
+    snprintf(text, sizeof(text), "%u.%u.%u.%u", bytes[0], bytes[1], bytes[2], bytes[3]);
+    return context->String(text);
 }
 
 /*------------------------------------------------------------------
@@ -410,13 +425,13 @@ void hostEntToStem(RexxCallContext *context, const HostEntCopy &host, StemManage
      *  variablename.addr.0 is the count and variablename.addr.n each one
      *---------------------------------------------------------------*/
     addr.s_addr = host.addrs.empty() ? 0 : host.addrs[0];
-    stem.setValue("ADDR", context->String(inet_ntoa(addr)));
+    stem.setValue("ADDR", addrToString(context, addr));
 
     for (count = 0; count < host.addrs.size(); count++)
     {
         snprintf(szBuffer, sizeof(szBuffer), "ADDR.%d", (int)count + 1);
         addr.s_addr = host.addrs[count];
-        stem.setValue(szBuffer, context->String(inet_ntoa(addr)));
+        stem.setValue(szBuffer, addrToString(context, addr));
     }
     stem.setValue("ADDR.0", context->WholeNumber(count));
 }
