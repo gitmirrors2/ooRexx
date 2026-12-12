@@ -1375,8 +1375,9 @@ bool SysFile::hasData()
         fileeof = true;
         return false;
     }
-    // back the position up
-    ::lseek(fileHandle, SEEK_CUR, -1);
+    // keep the character for the next read: seeking back would not work on a
+    // pipe or a FIFO, and the next read takes ungetchar first
+    ungetchar = ((int)c) & 0xff;
     // we have data
     return true;
 }
