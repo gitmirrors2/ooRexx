@@ -688,9 +688,12 @@ RexxObject* RexxActivation::run(RexxObject *_receiver, RexxString *name, RexxObj
                     if (activity->isYieldRequested())
                     {
                         activity->clearYieldRequest();
-                        // an explicit request, so give up control rather than waiting
-                        // for the time slice to expire
-                        ActivityManager::relinquish(activity);
+                        // A request means "check now", as it did before r13188, not
+                        // "give up now": relinquishIfNeeded() already gives up at once
+                        // when an API caller is waiting, and otherwise keeps to the time
+                        // slice.  Forcing relinquish() here made an activity that had just
+                        // got the lock give it up again (bug #2221).
+                        ActivityManager::relinquishIfNeeded(activity);
                     }
                     else
                     {
