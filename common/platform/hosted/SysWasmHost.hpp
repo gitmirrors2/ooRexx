@@ -112,6 +112,15 @@ int orxWasmFileHidden(const char *name) __attribute__((weak));
  * or it does not fit (NULL: the name as it is written).
  */
 int orxWasmStoredName(const char *name, char *buf, int size) __attribute__((weak));
+/**
+ * open() with a sharing mode, for a host that has them (Windows): the file
+ * named, with the C library's open() flags and mode, and share one of
+ * SysFile.hpp's RX_SH_DENYRW, RX_SH_DENYWR, RX_SH_DENYRD, RX_SH_DENYNO
+ * (Windows' _SH_* values).  A descriptor of the C library's; -1 with errno
+ * set (a sharing violation is EACCES, as natively); -2 to use the C
+ * library's open() (NULL: always).  SysFile::open().
+ */
+int orxWasmOpen(const char *name, int flags, int mode, int share) __attribute__((weak));
 // 1 if the names of the host's environment variables are case-insensitive
 // (the environment then has them in upper case)
 int orxWasmEnvironmentCaseless() __attribute__((weak));

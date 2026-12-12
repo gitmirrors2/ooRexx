@@ -118,7 +118,8 @@ SysFile::SysFile()
  *                   function.
  * @param openMode   Open mode.  Same flag values as _sopen().
  * @param shareMode  The sharing mode.
- *                   (not used on Unix platforms.)
+ *                   (not used on Unix platforms; a WebAssembly build passes
+ *                   it to its host, which may keep it: orxWasmOpen())
  *
  * @return true if the file was opened successfully, false otherwise.
  *
@@ -132,6 +133,11 @@ bool SysFile::open(const char *name, int openFlags, int openMode, int shareMode)
     flags = openFlags;           // save the initial flag values
 
     // we must open this with the NOINHERIT flag added
+#if defined(ORX_WASM)
+    // a host may keep the sharing mode (SysWasmHost.hpp)
+    fileHandle = orxWasmOpen != NULL ? orxWasmOpen(name, openFlags, openMode, shareMode) : -2;
+    if (fileHandle == -2)
+#endif
     fileHandle = ::open64(name, openFlags, (mode_t)openMode);
     if ( fileHandle == -1 )
     {

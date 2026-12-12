@@ -59,10 +59,18 @@
 #define RX_O_TRUNC        O_TRUNC
 #define RX_O_APPEND       O_APPEND
 // openMode flags
+#if defined(ORX_WASM)
+// a host may keep them (orxWasmOpen(), SysWasmHost.hpp): Windows' values
+#define RX_SH_DENYWR      0x20
+#define RX_SH_DENYRD      0x30
+#define RX_SH_DENYRW      0x10
+#define RX_SH_DENYNO      0x40
+#else
 #define RX_SH_DENYWR      0
 #define RX_SH_DENYRD      0
 #define RX_SH_DENYRW      0
 #define RX_SH_DENYNO      0
+#endif
 // shareMode flags
 #define RX_S_IWRITE       (S_IWUSR | S_IWGRP | S_IWOTH)
 #define RX_S_IREAD        (S_IRUSR | S_IRGRP | S_IROTH)
