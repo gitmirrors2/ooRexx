@@ -101,11 +101,13 @@ list(FILTER orx_node_link EXCLUDE REGEX "--preload-file|^-sENVIRONMENT=|^-sFORCE
 target_link_options(rexx_node PRIVATE ${orx_node_link} -sNODERAWFS=1 -sNODERAWSOCKETS=1 -sENVIRONMENT=node
     "SHELL:--js-library ${CMAKE_CURRENT_SOURCE_DIR}/common/platform/node/node-times.js"
     "SHELL:--js-library ${CMAKE_CURRENT_SOURCE_DIR}/common/platform/node/node-sharing.js"
-    "SHELL:-sDEFAULT_LIBRARY_FUNCS_TO_INCLUDE=$orxNodeSharing"
+    "SHELL:--js-library ${CMAKE_CURRENT_SOURCE_DIR}/common/platform/node/node-streams.js"
+    "SHELL:-sDEFAULT_LIBRARY_FUNCS_TO_INCLUDE=$orxNodeSharing,$orxNodeStreams"
     "SHELL:--pre-js ${CMAKE_CURRENT_SOURCE_DIR}/common/platform/node/node-pre.js"
     "SHELL:--pre-js ${CMAKE_CURRENT_SOURCE_DIR}/common/platform/node/node-sockets-pre.js")
 set_property(TARGET rexx_node APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/common/platform/node/node-times.js
-    ${CMAKE_CURRENT_SOURCE_DIR}/common/platform/node/node-sharing.js)
+    ${CMAKE_CURRENT_SOURCE_DIR}/common/platform/node/node-sharing.js
+    ${CMAKE_CURRENT_SOURCE_DIR}/common/platform/node/node-streams.js)
 add_dependencies(rexx_node rexx_img)
 set(orx_node_files
     ${ORX_IMAGE_OUTPUT_LOCATION}/rexx.img
