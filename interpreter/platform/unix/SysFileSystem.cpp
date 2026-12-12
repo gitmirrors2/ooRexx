@@ -1128,7 +1128,7 @@ bool SysFileSystem::isHidden(const char *name)
 #if defined(ORX_WASM)
     if (hostFileNames() != NULL)
     {
-        return hostFileNames()->isHidden(name);
+        return hostFileNames()->isHidden(name) == 1;
     }
 #endif
 
@@ -1143,6 +1143,32 @@ bool SysFileSystem::isHidden(const char *name)
 
     return false;
 }
+
+
+#if defined(ORX_WASM)
+/**
+ * Whether a given file or directory is hidden, when a host may not be able
+ * to tell (SysFileSystemHosted.hpp): .File~isHidden says so, rather than
+ * "not hidden".
+ *
+ * @param name   The target name.
+ *
+ * @return 1 hidden, 0 not hidden (or it does not exist), -1 the host cannot
+ *         tell.
+ */
+int SysFileSystem::hiddenAttribute(const char *name)
+{
+    if (!exists(name))
+    {
+        return 0;
+    }
+    if (hostFileNames() != NULL)
+    {
+        return hostFileNames()->isHidden(name);
+    }
+    return isHidden(name) ? 1 : 0;
+}
+#endif
 
 
 /**

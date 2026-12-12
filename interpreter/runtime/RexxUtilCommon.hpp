@@ -404,6 +404,10 @@ class TreeFinder
      void expandPath2fullPath(size_t lastSlashPos);
      void adjustFileSpec();
      void checkFile(SysFileIterator::FileAttributes &attributes);
+#if defined(ORX_WASM)
+     void checkHostFile(SysFileIterator::FileAttributes &attributes);
+     void hostAttributeError(int attribute, bool set);
+#endif
      void recursiveFindFile(FileNameBuffer &path);
      void addResult(const char *v);
      int findDirectoryEnd();

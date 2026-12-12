@@ -2975,6 +2975,18 @@ Say Enter A, B, or C
 </listitem>
 </varlistentry>
 <varlistentry>
+<term>005</term>
+<listitem>
+<para>Failure in system service: unable to determine the <emphasis role="italic">attribute</emphasis> attribute of "<emphasis role="italic">file</emphasis>".</para>
+</listitem>
+</varlistentry>
+<varlistentry>
+<term>006</term>
+<listitem>
+<para>Failure in system service: unable to set the <emphasis role="italic">attribute</emphasis> attribute of "<emphasis role="italic">file</emphasis>".</para>
+</listitem>
+</varlistentry>
+<varlistentry>
 <term>900</term>
 <listitem>
 <para>

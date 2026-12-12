@@ -105,6 +105,23 @@ int orxWasmRealPath(const char *name, char *buf, int size) __attribute__((weak))
  */
 int orxWasmFileHidden(const char *name) __attribute__((weak));
 /**
+ * A host whose file names are its own (Windows): the attributes of an
+ * existing file, for SysFileTree, as the bits ORX_WASM_ATTRIBUTE_*; -1 the
+ * host cannot tell (NULL: never).  A host may remember those of the other
+ * files of the directory when it is asked about one: a NULL name has it
+ * forget them (SysFileTree asks so before a search, and after it sets them).
+ */
+int orxWasmFileAttributes(const char *name) __attribute__((weak));
+/**
+ * The same, to set them: 1 set, 0 the host could not (as natively, the file
+ * keeps what it has), -1 the host cannot set them (NULL: never).
+ */
+int orxWasmSetFileAttributes(const char *name, int attributes) __attribute__((weak));
+#define ORX_WASM_ATTRIBUTE_ARCHIVE  1
+#define ORX_WASM_ATTRIBUTE_HIDDEN   2
+#define ORX_WASM_ATTRIBUTE_READONLY 4
+#define ORX_WASM_ATTRIBUTE_SYSTEM   8
+/**
  * A host whose file names are its own: the last name of an existing file as
  * the file system stores it, when its directory does not list it as it is
  * written (Windows: the long name of an 8.3 name, "Program Files" for PROGRA~1).

@@ -138,6 +138,9 @@ class SysFileSystem
 
      static bool  makeDirectory(const char *name);
      static bool  isHidden(const char *name);
+#if defined(ORX_WASM)
+     static int   hiddenAttribute(const char *name);
+#endif
      static bool  setFileReadOnly(const char *name);
      static bool  setFileWritable(const char *name);
      static bool  isCaseSensitive();

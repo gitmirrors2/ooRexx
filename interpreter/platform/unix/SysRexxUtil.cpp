@@ -164,6 +164,7 @@
 #include "RexxUtilCommon.hpp"
 #if defined(ORX_WASM)
 #include "SysFileSystemHosted.hpp"     // a host whose file names are its own
+#include "SysWasmHost.hpp"             // ORX_WASM_ATTRIBUTE_*
 #endif
 #include "Utilities.hpp"
 #include "RexxInternalApis.h"
@@ -367,6 +368,13 @@ void TreeFinder::adjustFileSpec()
 void TreeFinder::validateFileSpecName()
 {
     // no extra validation required
+#if defined(ORX_WASM)
+    // a new search: a host that remembers attributes forgets them
+    if (hostFileNames() != NULL)
+    {
+        hostFileNames()->forgetAttributes();
+    }
+#endif
 }
 
 
@@ -504,6 +512,15 @@ void TreeFinder::checkFile(SysFileIterator::FileAttributes &attributes)
         }
     }
 
+#if defined(ORX_WASM)
+    // a host whose file names are its own (Windows): its attributes
+    if (hostFileNames() != NULL)
+    {
+        checkHostFile(attributes);
+        return;
+    }
+#endif
+
     // if only the name is requested, create a string object and set the
     // stem varaiable
     if (nameOnly())
@@ -521,6 +538,142 @@ void TreeFinder::checkFile(SysFileIterator::FileAttributes &attributes)
     // add this to the stem
     addResult(foundFileLine);
 }
+
+
+#if defined(ORX_WASM)
+// the attributes of SysFileTree's column and masks, in their order
+static const char *hostAttributeNames[] = { "archive", "directory", "hidden", "read-only", "system" };
+
+/**
+ * A file's attributes in SysFileTree's column (ADHRS): its letter, '-', or
+ * '?' when the host cannot tell.  Whether it is a directory comes from its
+ * mode, and so does read-only when the host cannot tell.
+ *
+ * @param attr   The five characters and a NUL.
+ * @param bits   The host's attributes (ORX_WASM_ATTRIBUTE_*), or -1.
+ * @param mode   The file's mode.
+ */
+static void hostAttributeColumn(char *attr, int bits, mode_t mode)
+{
+    bool known = bits >= 0;
+    attr[0] = !known ? '?' : (bits & ORX_WASM_ATTRIBUTE_ARCHIVE) ? 'A' : '-';
+    attr[1] = S_ISDIR(mode) ? 'D' : '-';
+    attr[2] = !known ? '?' : (bits & ORX_WASM_ATTRIBUTE_HIDDEN) ? 'H' : '-';
+    attr[3] = (known ? (bits & ORX_WASM_ATTRIBUTE_READONLY) != 0 : (mode & S_IWUSR) == 0) ? 'R' : '-';
+    attr[4] = !known ? '?' : (bits & ORX_WASM_ATTRIBUTE_SYSTEM) ? 'S' : '-';
+    attr[5] = '\0';
+}
+
+
+/**
+ * SysFileTree on a host whose files have Windows' attributes (archive,
+ * hidden, read-only, system, from the host: SysFileSystemHosted.hpp), as
+ * ooRexx for Windows does it: the mask selects by them, the new mask sets
+ * them, and the column shows them.  What the host cannot tell is not taken
+ * as "off": a mask that asks about it raises an error, and the column shows
+ * '?'.
+ *
+ * @param attributes The file attributes for the file we're checking.
+ */
+void TreeFinder::checkHostFile(SysFileIterator::FileAttributes &attributes)
+{
+    HostFileNames *names = hostFileNames();
+    mode_t mode = attributes.findFileData.st_mode;
+    int bits = names->attributes(foundFile);
+    char attr[6];
+    hostAttributeColumn(attr, bits, mode);
+
+    // the mask: an attribute it asks about must be known
+    if (!acceptAll())
+    {
+        for (int i = AttributeMask::Archive; i <= AttributeMask::System; i++)
+        {
+            AttributeMask::AttributeType type = (AttributeMask::AttributeType)i;
+            if (targetAttributes.isIgnored(type))
+            {
+                continue;
+            }
+            if (attr[i] == '?')
+            {
+                hostAttributeError(i, false);
+            }
+            if (!targetAttributes.isSelected(type, attr[i] != '-'))
+            {
+                return;
+            }
+        }
+    }
+
+    // the new mask (not the directory attribute, which cannot be set): the
+    // attributes it leaves as they are must be known too
+    if (!newAttributes.noNewSettings())
+    {
+        static const int bit[] = { ORX_WASM_ATTRIBUTE_ARCHIVE, 0, ORX_WASM_ATTRIBUTE_HIDDEN,
+                                   ORX_WASM_ATTRIBUTE_READONLY, ORX_WASM_ATTRIBUTE_SYSTEM };
+        int merged = bits;
+        for (int i = AttributeMask::Archive; i <= AttributeMask::System; i++)
+        {
+            AttributeMask::AttributeType type = (AttributeMask::AttributeType)i;
+            if (bit[i] == 0 || newAttributes.isIgnored(type))
+            {
+                continue;
+            }
+            if (bits < 0)
+            {
+                hostAttributeError(i, true);
+            }
+            merged = newAttributes.isOn(type) ? (merged | bit[i]) : (merged & ~bit[i]);
+        }
+        if (bits >= 0 && merged != bits)
+        {
+            int set = names->setAttributes(foundFile, merged);
+            if (set < 0)
+            {
+                // the first attribute that would change
+                int i = AttributeMask::Archive;
+                while (bit[i] == 0 || ((merged ^ bits) & bit[i]) == 0)
+                {
+                    i++;
+                }
+                hostAttributeError(i, true);
+            }
+            if (set > 0)
+            {
+                // as natively, what the file has now
+                names->forgetAttributes();
+                hostAttributeColumn(attr, names->attributes(foundFile), mode);
+            }
+        }
+    }
+
+    if (nameOnly())
+    {
+        addResult(foundFile);
+        return;
+    }
+
+    // the time and the size as on Unix, then this column instead of the mode
+    formatFileAttributes(this, foundFileLine, attributes);
+    foundFileLine.truncate(foundFileLine.length() - 12);
+    foundFileLine += attr;
+    foundFileLine += "  ";
+    foundFileLine += foundFile;
+    addResult(foundFileLine);
+}
+
+
+/**
+ * An attribute of the found file that the host cannot tell, or set.
+ *
+ * @param attribute Its position in SysFileTree's masks.
+ * @param set       Whether it was to be set.
+ */
+void TreeFinder::hostAttributeError(int attribute, bool set)
+{
+    context->ThrowException2(set ? Rexx_Error_System_service_attribute_not_set : Rexx_Error_System_service_attribute_unknown,
+        context->String(hostAttributeNames[attribute]), context->String(foundFile));
+}
+#endif
 
 
 /**

@@ -51,8 +51,15 @@ class HostFileNames
     virtual void storedName(FileNameBuffer &name) = 0;
     // whether a name of a directory matches a pattern (SysFileIterator)
     virtual bool matches(const char *name, const char *pattern) = 0;
-    // SysFileSystem::isHidden(), of a name that exists
-    virtual bool isHidden(const char *name) = 0;
+    // whether a name that exists is hidden: 1, 0, or -1 when the host cannot
+    // tell (SysFileSystem::hiddenAttribute())
+    virtual int isHidden(const char *name) = 0;
+    // SysFileTree's attributes of a name that exists (archive, hidden,
+    // read-only, system), ORX_WASM_ATTRIBUTE_* (SysWasmHost.hpp), or -1;
+    // set them (1, 0 not set, -1 cannot); forget what the host remembers
+    virtual int attributes(const char *name) = 0;
+    virtual int setAttributes(const char *name, int attributes) = 0;
+    virtual void forgetAttributes() = 0;
     // what a RexxUtil function that works on files returns for the error e
     // (errno) of an operation on name (fileSystemError(), RexxUtilCommon.cpp)
     virtual int systemError(int e, const char *name) = 0;

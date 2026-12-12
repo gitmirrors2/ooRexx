@@ -48,7 +48,10 @@ class WindowsFileNames : public HostFileNames
     bool canonicalize(FileNameBuffer &name) override;
     void storedName(FileNameBuffer &name) override;
     bool matches(const char *name, const char *pattern) override;
-    bool isHidden(const char *name) override;
+    int isHidden(const char *name) override;
+    int attributes(const char *name) override;
+    int setAttributes(const char *name, int attributes) override;
+    void forgetAttributes() override;
     int systemError(int e, const char *name) override;
     int removeDirectory(const char *name) override;
     // NTFS names are case-insensitive (by default)
@@ -570,11 +573,42 @@ bool WindowsFileNames::matches(const char *name, const char *pattern)
 /**
  * Only the hidden attribute makes a file hidden on Windows (a name that
  * starts with a period does not), and the host may tell it
- * (orxWasmFileHidden()); without it a file is not hidden.
+ * (orxWasmFileHidden()); without it, or when it cannot, it is not known.
  */
-bool WindowsFileNames::isHidden(const char *name)
+int WindowsFileNames::isHidden(const char *name)
 {
-    return orxWasmFileHidden != NULL && SysFileSystem::exists(name) && orxWasmFileHidden(name) == 1;
+    return orxWasmFileHidden != NULL ? orxWasmFileHidden(name) : -1;
+}
+
+
+/**
+ * SysFileTree's attributes (archive, hidden, read-only, system) are the
+ * host's (orxWasmFileAttributes()); without it they are not known.
+ */
+int WindowsFileNames::attributes(const char *name)
+{
+    return orxWasmFileAttributes != NULL ? orxWasmFileAttributes(name) : -1;
+}
+
+
+/**
+ * And the host sets them (orxWasmSetFileAttributes()), or cannot.
+ */
+int WindowsFileNames::setAttributes(const char *name, int attributes)
+{
+    return orxWasmSetFileAttributes != NULL ? orxWasmSetFileAttributes(name, attributes) : -1;
+}
+
+
+/**
+ * What the host remembers of a directory's attributes is forgotten.
+ */
+void WindowsFileNames::forgetAttributes()
+{
+    if (orxWasmFileAttributes != NULL)
+    {
+        orxWasmFileAttributes(NULL);
+    }
 }
 
 

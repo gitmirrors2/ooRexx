@@ -187,7 +187,17 @@ RexxMethod1(logical_t, file_isFile, CSTRING, name)
  */
 RexxMethod1(logical_t, file_isHidden, CSTRING, name)
 {
+#if defined(ORX_WASM)
+    // a host may not be able to tell: that is not "not hidden"
+    int hidden = SysFileSystem::hiddenAttribute(name);
+    if (hidden < 0)
+    {
+        context->ThrowException2(Rexx_Error_System_service_attribute_unknown, context->String("hidden"), context->String(name));
+    }
+    return hidden == 1;
+#else
     return SysFileSystem::isHidden(name);
+#endif
 }
 
 

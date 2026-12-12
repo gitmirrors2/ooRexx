@@ -4167,6 +4167,24 @@ Say Enter A, B, or C
       </SubMessage>
       <SubMessage>
         <Code>48</Code>
+        <Subcode>005</Subcode>
+        <MessageNumber>901</MessageNumber>
+        <Component>Rexx</Component>
+        <Severity>Warning</Severity>
+        <SymbolicName>Error_System_service_attribute_unknown</SymbolicName>
+        <Text>Failure in system service: unable to determine the <Sub position="1" name="attribute"/> attribute of <q><Sub position="2" name="file"/></q>.</Text>
+      </SubMessage>
+      <SubMessage>
+        <Code>48</Code>
+        <Subcode>006</Subcode>
+        <MessageNumber>902</MessageNumber>
+        <Component>Rexx</Component>
+        <Severity>Warning</Severity>
+        <SymbolicName>Error_System_service_attribute_not_set</SymbolicName>
+        <Text>Failure in system service: unable to set the <Sub position="1" name="attribute"/> attribute of <q><Sub position="2" name="file"/></q>.</Text>
+      </SubMessage>
+      <SubMessage>
+        <Code>48</Code>
         <Subcode>900</Subcode>
         <MessageNumber>640</MessageNumber>
         <Component>Rexx</Component>

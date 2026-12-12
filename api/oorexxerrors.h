@@ -482,6 +482,8 @@
 #define Rexx_Error_System_service_locale_info                             48002
 #define Rexx_Error_System_service_socket                                  48003
 #define Rexx_Error_System_service_tls                                     48004
+#define Rexx_Error_System_service_attribute_unknown                       48005
+#define Rexx_Error_System_service_attribute_not_set                       48006
 #define Rexx_Error_System_service_user_defined                            48900
 #define Rexx_Error_Interpretation                                         49000
 #define Rexx_Error_Interpretation_initialization                          49001
