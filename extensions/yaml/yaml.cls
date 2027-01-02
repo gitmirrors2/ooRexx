@@ -1066,6 +1066,12 @@
          (r~left(1) == "-" & r~length > 1 & r[2] == "09"x) then
         self~raiseError("Block sequence indicator cannot follow anchor on same line")
     end
+    /* In "&a key: value" the anchor is that of the key, not of the mapping */
+    if self~findMapColon(rest~strip) > 0 then do
+      if minIndent < 0 then
+        self~raiseError("Block mapping is not allowed on the document-start line")
+      return self~blockMap(indent)
+    end
     lines[pos] = copies(" ", indent) || rest~strip
     if rest~strip == "" then do
       pos = pos + 1
@@ -1079,11 +1085,8 @@
       if minIndent < 0 then minIndent = 0
     end
     anchors[aName] = .nil              /* pre-register for forward refs */
-    /* An alias inside a collection may refer to the collection itself.
-       In "&a key: value" the anchor is not that of the mapping. */
-    inline = rest~strip
-    if inline == "" | inline~left(1) == "#" then newAnchors~append(aName)
-    else if self~findMapColon(inline) = 0 then newAnchors~append(aName)
+    /* An alias inside a collection may refer to the collection itself */
+    newAnchors~append(aName)
     node = self~blockNode(minIndent, scalarParentIndent)
     /* Reject double anchor: if the recursive call already anchored
        this same scalar node, two anchors target it (§6.9.2).
@@ -1329,12 +1332,14 @@
 
       /* Parse the key node */
       if afterQ \== "" then do
-        /* Inline key after "? ": could be flow collection, anchor, alias, or scalar */
-        if afterQ~left(1) == "[" then
+        /* Inline key after "? ": could be a mapping, flow collection, anchor, alias, or scalar */
+        if self~startsMapping(afterQ) then
+          key = self~inlineMap(afterQ)
+        else if afterQ~left(1) == "[" then
           key = self~flowSeq(afterQ)
         else if afterQ~left(1) == "{" then
           key = self~flowMap(afterQ)
-        else if afterQ~left(1) == "&" then
+        else if afterQ~left(1) == "&" | afterQ~left(1) == "!" then
           key = self~mapValue(afterQ, blockIndent, .false, .false)
         else if afterQ~left(1) == "*" then do
           kAName = self~extractAliasName(afterQ~substr(2))
@@ -1447,6 +1452,8 @@
     if key~left(1) == "*" then
       key = self~getAnchor(self~extractAliasName(key~substr(2)))
     if keyTag \== "" then key = .YamlTagged~new(keyTag, key)
+    /* In "&a key: value" the anchor is that of the key */
+    if anchorName \== "" then self~registerAnchor(anchorName, key)
     pos     = pos + 1
 
     /* Reject nested implicit mapping on same line: "a: b: c" (ZCZ6).
@@ -1457,11 +1464,6 @@
     self~checkNoNestedMapping(valPart)
 
     value   = self~mapValue(valPart, indent)
-
-    if anchorName \== "" then do
-      anchors[anchorName] = value
-      if value \== .nil then anchorMap[value] = anchorName
-    end
 
     /* Merge key */
     if key == "<<" then do
@@ -1490,6 +1492,34 @@
     mergeSourceMap[map] = merges
 
   return map
+
+/** Tests whether the text after "? ", or after the ": " of an explicit key,
+ *  is the first line of a mapping.
+ *
+ *  @param text the text, without leading blanks
+ *  @return .true if it is, .false otherwise
+ */
+::method startsMapping private
+  use strict arg text
+  if text == "" | text~left(1) == "#" | text~left(2) == "- " then return .false
+  if self~isBlockIndicator(text) then return .false
+  return self~findMapColon(text) > 0
+
+/** Parses a mapping whose first line comes after "? " or ": ", on the line
+ *  that has just been consumed.  Its keys are at the column of the first one.
+ *
+ *  @param text the text of the first line of the mapping
+ *  @return a .Table representing the mapping
+ */
+::method inlineMap private
+  expose lines pos
+  use strict arg text
+  pos = pos - 1
+  line = lines[pos]
+  indent = self~indentOf(line)
+  column = indent + line~substr(indent + 2)~verify(" " || "09"x)
+  lines[pos] = copies(" ", column) || text
+  return self~blockMap(column)
 
 /** Parses the value portion of a mapping entry.
  *  Called after the key and colon have been consumed.  Handles
@@ -1522,6 +1552,10 @@
       valPart = stripped
     if valTag \== "" then tagged = self~newTagged(valTag)
   end
+
+  /* Inline mapping after an explicit key: ": key: value" */
+  if allowInlineSeq, valTag == "", self~startsMapping(valPart) then
+    return self~inlineMap(valPart)
 
   if self~isBlockIndicator(valPart) then do
     node = self~parseBlockScalar(valPart, parentIndent)
@@ -1800,6 +1834,9 @@
       end
     end
 
+    /* A mapping that starts on this line is at the column of its first key */
+    virtualIndent = indent + line~substr(indent + 2)~verify(" " || "09"x)
+
     /* Tag prefix — strip and resolve */
     seqTag = ""
     if afterDash \== "", afterDash~left(1) == "!" then do
@@ -1881,8 +1918,17 @@
         else                  arr~append(node)
       end
 
-      when afterDash~left(2) \== "- ", self~findMapColon(afterDash) > 0 then do
-        node = self~compactMap(afterDash, indent + 2)
+      when afterDash == "?" | afterDash~left(2) == "? " | -
+           (afterDash~left(2) \== "- " & self~findMapColon(afterDash) > 0) then do
+        lines[pos - 1] = copies(" ", virtualIndent) || afterDash
+        pos = pos - 1
+        node = self~blockMap(virtualIndent)
+        /* A line in the item that is not at the column of the keys */
+        self~skipBlanks
+        if pos <= lines~items, self~indentOf(lines[pos]) > blockIndent then do
+          curLine = pos
+          self~raiseError("Wrong indentation in a mapping inside a sequence")
+        end
         if seqTag \== "" then arr~append(tagged~setValue(node))
         else                  arr~append(node)
       end
@@ -1963,54 +2009,6 @@
   end
 
   return arr
-
-/** Parses a compact mapping (inline after '- ' in a sequence).
- *  The first key: value pair is provided as text; subsequent pairs
- *  are read from the input at virtualIndent or deeper.
- *
- *  @param firstLine the text of the first key: value pair
- *  @param virtualIndent the indentation level for continuation entries
- *  @return a .Table representing the compact mapping
- */
-::method compactMap private
-  expose lines pos curLine
-  use strict arg firstLine, virtualIndent
-
-  map = .table~new
-  self~claimAnchors(map)
-
-  colonPos = self~findMapColon(firstLine)
-  key     = self~unquoteIfNeeded(firstLine~left(colonPos - 1)~strip)
-  valPart = firstLine~substr(colonPos + 1)~strip
-  /* "? key" and ": value" are explicit entries: a compact mapping may
-     follow them on the same line (Spec Example 8.19, V9D5) */
-  if firstLine~left(1) \== "?" then do
-    self~checkPlainKey(key)
-    self~checkNoNestedMapping(valPart)
-  end
-  map[key] = self~mapValue(valPart, virtualIndent - 2)
-
-  do while pos <= lines~items
-    self~skipBlanks
-    if pos > lines~items then leave
-    line   = lines[pos]
-    indent = self~indentOf(line)
-    if indent < virtualIndent then leave
-    content = line~strip
-    colonPos = self~findMapColon(content)
-    if colonPos = 0 then leave
-    curLine = pos
-    key     = self~unquoteIfNeeded(content~left(colonPos - 1)~strip)
-    valPart = content~substr(colonPos + 1)~strip
-    if content~left(1) \== "?", content~left(1) \== ":" then do
-      self~checkPlainKey(key)
-      self~checkNoNestedMapping(valPart)
-    end
-    pos     = pos + 1
-    map[key] = self~mapValue(valPart, indent)
-  end
-
-  return map
 
 /*============================================================================*/
 /*  BLOCK SCALARS (private)                                                   */
@@ -3304,7 +3302,7 @@
  *  would start a nested mapping, which is not allowed on the same line as
  *  the parent key.  Only applies to plain scalar values: anchors, aliases,
  *  tags, quoted strings, and flow collections are skipped.  Used by
- *  blockMap and by compactMap ("- a: b: c").
+ *  blockMap ("a: b: c", "- a: b: c").
  *
  *  @param valPart the inline value, after the key's ": "
  */
