@@ -494,10 +494,22 @@ const char *SysServerNamedPipeConnectionManager::generatePipeName()
 
     // a buffer for generating the name
     char pipeNameBuffer[MAX_PATH];
-    char userid[MAX_USERID_LENGTH]; // name of the user
+    char userid[MAX_USERID_LENGTH]; // identification of the user
 
-    // get the userid from the process
-    SysProcess::getUserID(userid);
+    // Two users can have the same name (one of the machine and one of a domain, or a
+    // service), but not the same SID. Without a SID there is no connection anyway: rxapi
+    // does not start, and the clients do not accept any pipe (bug #2382).
+    BYTE user[SECURITY_MAX_SID_SIZE];
+    char *sidString = NULL;
+    if (getProcessUser(user) && ConvertSidToStringSid(user, &sidString))
+    {
+        snprintf(userid, sizeof(userid), "%s", sidString);
+        LocalFree(sidString);
+    }
+    else
+    {
+        SysProcess::getUserID(userid);
+    }
 
     snprintf(pipeNameBuffer, sizeof(pipeNameBuffer), "\\\\.\\pipe\\ooRexx %d.%d.%d-%s-%s", ORX_VER, ORX_REL, ORX_MOD,
 #ifdef __REXX64__
