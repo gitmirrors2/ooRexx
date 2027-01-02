@@ -51,9 +51,16 @@
 /*     library: they must not wait for each other for ever                   */
 /*  4  as 3, but each loader does it from another instance that it creates   */
 /*  5  a second instance requires the library while its loader runs, and the */
-/*     loader fails: the second instance must not wait for ever              */
+/*     loader fails: the second instance must not wait for ever, and must    */
+/*     not be told that the library is loaded (bug #2380)                    */
 /*  6  a second instance is created while the unloader runs, and the         */
 /*     unloader creates an instance itself, which must not wait              */
+/*  7  the loader fails only the first time: the library can be registered   */
+/*     again, and then it works (bug #2380)                                  */
+/*  8  the loader fails, and another library has a routine of the same name: */
+/*     that one can still be called (bug #2380)                              */
+/*                                                                           */
+/* The unloader of a library whose loader has failed does not run.           */
 /*                                                                           */
 /* The libraries are registered with RegisterLibrary(), so that there is no  */
 /* library file to find. A watchdog gives up after a fixed wall time and     */
@@ -196,6 +203,15 @@ static void RexxEntry loaderOne(RexxThreadContext *context)
             loadersStarted++;
             pause(300);
             context->RaiseException1(Rexx_Error_System_service_user_defined, context->String("loader failed"));
+            return;
+
+        case 7:
+        case 8:
+            if (++loadersStarted == 1)
+            {
+                context->RaiseException1(Rexx_Error_System_service_user_defined, context->String("loader failed"));
+                return;
+            }
             break;
     }
     ready = true;
@@ -247,6 +263,30 @@ static RexxPackageEntry packageOne =
     NULL
 };
 
+// case 8: another library with a routine of the same name
+RexxRoutine0(int, LLThreeReady)
+{
+    return 3;
+}
+
+static RexxRoutineEntry routinesThree[] =
+{
+    REXX_TYPED_ROUTINE(LLOneReady, LLThreeReady),
+    REXX_LAST_ROUTINE()
+};
+
+static RexxPackageEntry packageThree =
+{
+    STANDARD_PACKAGE_HEADER
+    REXX_INTERPRETER_4_0_0,
+    "LLTHREE",
+    "1.0.0",
+    NULL,
+    NULL,
+    routinesThree,
+    NULL
+};
+
 static RexxPackageEntry packageTwo =
 {
     STANDARD_PACKAGE_HEADER
@@ -292,6 +332,56 @@ static void load(const char *name, RexxPackageEntry *package, std::thread *other
 
 
 /**
+ * Cases 7 and 8: a loader that fails the first time.
+ */
+static void loadAgain()
+{
+    RexxInstance *instance = NULL;
+    RexxThreadContext *context = NULL;
+    if (RexxCreateInterpreter(&instance, &context, NULL) != 1)
+    {
+        fail("could not create an interpreter instance");
+        return;
+    }
+    if (testCase == 8 && !context->RegisterLibrary("LLTHREE", &packageThree))
+    {
+        fail("could not register the other library");
+    }
+
+    context->RegisterLibrary("LLONE", &packageOne);
+    if (!context->CheckCondition())
+    {
+        fail("no error from the loader");
+    }
+    context->ClearCondition();
+
+    if (testCase == 8)
+    {
+        if (run(context, "return LLOneReady()") != 3)
+        {
+            fail("the routine of the other library is lost");
+        }
+    }
+    else
+    {
+        if (run(context, "signal on syntax; return LLOneReady(); syntax: return condition('o')~code * 1000") != 43100)
+        {
+            fail("a routine of a library that is not loaded was found");
+        }
+        if (!context->RegisterLibrary("LLONE", &packageOne) || context->CheckCondition())
+        {
+            fail("the library could not be registered again");
+        }
+        if (run(context, "return LLOneReady()\n::requires 'LLONE' LIBRARY\n") != 1)
+        {
+            fail("the library does not work after the second attempt");
+        }
+    }
+    instance->Terminate();
+}
+
+
+/**
  * One cycle of the given case.
  *
  * @return true if everything worked.
@@ -302,6 +392,16 @@ static bool cycle()
     ready = false;
     unloaderStarted = false;
     unloaderEnded = false;
+
+    if (testCase >= 7)
+    {
+        loadAgain();
+        if (unloaderEnded != (testCase == 7))
+        {
+            fail(testCase == 7 ? "the unloader has not run" : "the unloader of a library that is not loaded has run");
+        }
+        return !failed;
+    }
 
     // An instance that is there all the time would keep the libraries loaded,
     // so every thread has its own.
@@ -318,7 +418,11 @@ static bool cycle()
                 }
                 if (testCase == 5)
                 {
-                    runInInstance("return 1\n::requires 'LLONE' LIBRARY\n");
+                    // there is no library file, so it cannot be loaded from here
+                    if (runInInstance("return .context~package~loadLibrary('LLONE')") != 0)
+                    {
+                        fail("a library whose loader failed counts as loaded");
+                    }
                 }
                 else if (runInInstance(testCase == 0 ? "return LLOneReady()\n::requires 'LLONE' LIBRARY\n" : "return LLOneReady()") != 1)
                 {
@@ -360,9 +464,9 @@ static bool cycle()
     {
         other.join();
     }
-    if (!unloaderEnded)
+    if (unloaderEnded == (testCase == 5))
     {
-        fail("the unloader has not run");
+        fail(testCase == 5 ? "the unloader of a library that is not loaded has run" : "the unloader has not run");
     }
     return !failed;
 }
@@ -391,7 +495,7 @@ int main(int argc, char **argv)
 {
     if (argc < 2)
     {
-        fprintf(stderr, "usage: %s <case 0-6> [cycles] [watchdog-seconds]\n", argv[0]);
+        fprintf(stderr, "usage: %s <case 0-8> [cycles] [watchdog-seconds]\n", argv[0]);
         return 2;
     }
 
@@ -399,9 +503,9 @@ int main(int argc, char **argv)
     int cycles = argc > 2 ? atoi(argv[2]) : 3;
     int watchdogSeconds = argc > 3 ? atoi(argv[3]) : 30;
 
-    if (testCase < 0 || testCase > 6 || cycles < 1 || watchdogSeconds < 1)
+    if (testCase < 0 || testCase > 8 || cycles < 1 || watchdogSeconds < 1)
     {
-        fprintf(stderr, "case must be 0 to 6; cycles and watchdog-seconds must be positive\n");
+        fprintf(stderr, "case must be 0 to 8; cycles and watchdog-seconds must be positive\n");
         return 2;
     }
 

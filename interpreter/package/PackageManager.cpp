@@ -264,8 +264,9 @@ void PackageManager::liveGeneral(MarkReason reason)
  * also if it ends with an error.
  *
  * @param p      The library.
+ * @param n      The name it has in the package table.
  */
-PackageManager::LoadingBlock::LoadingBlock(LibraryPackage *p) : package(p)
+PackageManager::LoadingBlock::LoadingBlock(LibraryPackage *p, RexxString *n) : package(p), name(n), loaded(false)
 {
     loadingLibraries++;
     package->startLoading(ActivityManager::currentActivity);
@@ -274,10 +275,18 @@ PackageManager::LoadingBlock::LoadingBlock(LibraryPackage *p) : package(p)
 
 /**
  * The library is not being loaded any more.  We have the kernel lock.
+ *
+ * If it could not be loaded, also because the version check or the loader
+ * raised an error, it must not count as loaded: the next request tries again.
+ * Remove it before the activities that wait for it look for it again.
  */
 PackageManager::LoadingBlock::~LoadingBlock()
 {
     loadingLibraries--;
+    if (!loaded)
+    {
+        removePackage(package, name);
+    }
     package->endLoading();
 }
 
@@ -347,14 +356,14 @@ LibraryPackage *PackageManager::loadLibrary(RexxString *name)
         package = new LibraryPackage(name);
         // add this to our package list.
         packages->put(package, name);
-        LoadingBlock loading(package);
+        LoadingBlock loading(package, name);
         // now force the package to load.
         if (!package->load())
         {
-             // unable to load the library, so remove this and return NULL.
-             packages->remove(name);
+             // unable to load the library: the block removes it, and we return NULL.
              return OREF_NULL;
         }
+        loading.setLoaded();
     }
     return package;
 }
@@ -705,11 +714,12 @@ void PackageManager::loadInternalPackage(RexxString *name, RexxPackageEntry *p)
     LibraryPackage *package = new LibraryPackage(name, p);
     // have we already loaded this package?
     packages->put(package, name);
-    LoadingBlock loading(package);
+    LoadingBlock loading(package, name);
     // now process the package loading after we add this to the table.
     // This avoids a multi-threaded race condition resulting from the fact
     // we release the global resource lock when we call out to the package loader.
     package->loadPackage();
+    loading.setLoaded();
 }
 
 
@@ -791,6 +801,55 @@ bool PackageManager::waitForRoutine(RexxString *name, RoutineClass *routine)
 void PackageManager::addPackageRoutine(RexxString *name, RoutineClass *func)
 {
     packageRoutines->put(func, name);
+}
+
+
+/**
+ * Remove a library that could not be loaded from our tables.
+ *
+ * @param package The library.
+ * @param name    The name it has in the package table.
+ */
+void PackageManager::removePackage(LibraryPackage *package, RexxString *name)
+{
+    packages->remove(name);
+
+    // its routines are added before the loader runs
+    StringTable *routines = package->getRoutines();
+    if (routines == OREF_NULL)
+    {
+        return;
+    }
+
+    for (HashContents::TableIterator iterator = routines->iterator(); iterator.isAvailable(); iterator.next())
+    {
+        RexxString *routineName = (RexxString *)iterator.index();
+        // a library loaded later may have replaced it
+        if (packageRoutines->get(routineName) != iterator.value())
+        {
+            continue;
+        }
+
+        // it may have replaced a routine of another library: put that one back
+        RexxInternalObject *other = OREF_NULL;
+        for (HashContents::TableIterator p = packages->iterator(); p.isAvailable() && other == OREF_NULL; p.next())
+        {
+            StringTable *otherRoutines = ((LibraryPackage *)p.value())->getRoutines();
+            if (otherRoutines != OREF_NULL)
+            {
+                other = otherRoutines->get(routineName);
+            }
+        }
+
+        if (other != OREF_NULL)
+        {
+            packageRoutines->put(other, routineName);
+        }
+        else
+        {
+            packageRoutines->remove(routineName);
+        }
+    }
 }
 
 

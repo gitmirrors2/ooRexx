@@ -85,6 +85,7 @@ public:
     static PREGISTEREDROUTINE resolveRegisteredRoutineEntry(RexxString *package, RexxString *name);
     static RoutineClass *getPackageRoutine(RexxString *name);
     static void        addPackageRoutine(RexxString *name, RoutineClass *func);
+    static void        removePackage(LibraryPackage *package, RexxString *name);
     static void        loadInternalPackage(RexxString *name, RexxPackageEntry *p);
     static bool        registerPackage(RexxString *name, RexxPackageEntry *p);
     static RexxObject *addRegisteredRoutine(RexxString *name, RexxString *module, RexxString *proc);
@@ -127,14 +128,18 @@ protected:
 
     static size_t          loadingLibraries;    // number of libraries being loaded now
 
-    // marks a library as being loaded until the end of the block (bug #2303)
+    // marks a library as being loaded until the end of the block (bug #2303), and
+    // removes it from our tables if it could not be loaded (bug #2380)
     class LoadingBlock
     {
     public:
-        LoadingBlock(LibraryPackage *p);
+        LoadingBlock(LibraryPackage *p, RexxString *n);
         ~LoadingBlock();
+        inline void setLoaded() { loaded = true; }
     protected:
         LibraryPackage *package;
+        RexxString     *name;
+        bool            loaded;
     };
 
     static RexxPackageEntry *rexxPackage;       // internal generated REXX package

@@ -56,6 +56,9 @@ endif ()
 macro (generate_test_library target extension)
    if (WIN32 AND ${ARGC} GREATER 2)
      set (PLATFORM_EXTRA  ${PROJECT_SOURCE_DIR}/${target}.def)
+   else ()
+     # a macro has no variables of its own: forget the file of the last library
+     set (PLATFORM_EXTRA "")
    endif ()
    add_library(${target} SHARED
       ${PLATFORM_EXTRA}
@@ -73,6 +76,8 @@ generate_test_library(orxmethod cpp)
 generate_test_library(orxclassic cpp)
 generate_test_library(orxheader c)
 generate_test_library(orxclassic1 c def)
+generate_test_library(orxloaderror cpp)
+generate_test_library(orxloadversion cpp)
 # TestCallBackThread starts a thread
 if (NOT WIN32)
    find_package(Threads REQUIRED)
