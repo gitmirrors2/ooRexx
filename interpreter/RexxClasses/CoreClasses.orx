@@ -1844,14 +1844,17 @@ return left~caselessCompareTo(right, start, length)
    if datatype(count, "Whole") = .false | count < 0  then
       raise syntax 93.906 array (2, count)
 
-   count = min(size, count)  -- cap at the number of items
+   newqueue = self~class~new(min(size, count))
 
-   newqueue = self~class~new(count)
+   if \self~hasIndex(index) then return newqueue  -- nothing to select
+
+   items = self~items
+   count = min(items, count) -- cap at the number of items
 
    do while count > 0
       newqueue~queue(self[index])
       index += 1
-      if index > size then index = 1  -- handle wrap arounds
+      if index > items then index = 1 -- handle wrap arounds
       count -= 1
    end
 
