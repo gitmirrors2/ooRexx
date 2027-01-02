@@ -862,3 +862,24 @@ ArrayClass *ListContents::weakReferenceArray()
     }
     return result;
 }
+
+
+/**
+ * The companion of weakReferenceArray(): remove the weak
+ * reference to an object.  The test is for the same object,
+ * so no "==" method is called.
+ *
+ * @param target The object that the weak reference refers to.
+ */
+void ListContents::removeWeakReference(RexxInternalObject *target)
+{
+    for (ItemLink position = firstItem; position != NoMore; position = nextEntry(position))
+    {
+        WeakReference *ref = (WeakReference *)entryValue(position);
+        if (ref->get() == target)
+        {
+            removeItem(position);
+            return;
+        }
+    }
+}

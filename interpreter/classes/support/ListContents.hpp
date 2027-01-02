@@ -117,6 +117,9 @@ class ListContents : public RexxInternalObject
     SupplierClass *supplier();
     ArrayClass *weakReferenceArray();
 
+    // remove the weak reference to an object
+    void removeWeakReference(RexxInternalObject *target);
+
     // clear an entry in the chain
     void clearEntry(ItemLink position);
 

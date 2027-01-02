@@ -1002,6 +1002,18 @@ ArrayClass *ListClass::weakReferenceArray()
 
 
 /**
+ * Remove the weak reference to an object from a list of
+ * weak references.
+ *
+ * @param target The object that the weak reference refers to.
+ */
+void ListClass::removeWeakReference(RexxInternalObject *target)
+{
+    contents->removeWeakReference(target);
+}
+
+
+/**
  * Rexx method for allocating a List item.
  *
  * @param init_args The new args.

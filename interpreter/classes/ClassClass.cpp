@@ -1418,7 +1418,7 @@ RexxObject *RexxClass::uninherit(RexxClass  *mixin_class)
     }
 
     // update the mixin class subclass list to not have this class
-    removeSubclass(mixin_class);
+    mixin_class->removeSubclass(this);
     // and rebuild the class behaviour and broadcast to all of the subclasses
     updateSubClasses();
     return OREF_NULL;
@@ -1426,14 +1426,15 @@ RexxObject *RexxClass::uninherit(RexxClass  *mixin_class)
 
 
 /**
- * Remove a subclass from the uninherit list after an uninherit
- * operation.
+ * Remove a class from our list of subclasses after it
+ * uninherits from us.
  *
  * @param c      The class to remove.
  */
 void RexxClass::removeSubclass(RexxClass *c)
 {
-    subClasses->removeItem(c);
+    // the list holds weak references, not the classes themselves
+    subClasses->removeWeakReference(c);
 }
 
 

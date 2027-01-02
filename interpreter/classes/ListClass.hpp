@@ -93,6 +93,7 @@ class ListClass : public RexxObject
     SupplierClass *supplier();
     size_t items();
     ArrayClass *weakReferenceArray();
+    void        removeWeakReference(RexxInternalObject *target);
 
     // The exported Rexx methods
     RexxObject *initRexx(RexxObject *initialSize);
