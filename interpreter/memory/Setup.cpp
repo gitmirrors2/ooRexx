@@ -165,6 +165,22 @@ void MemoryObject::definePrivateMethod(const char *name, RexxBehaviour * behavio
 
 
 /**
+ * Define a private and protected method.
+ *
+ * @param name       The method name.
+ * @param behaviour  The behaviour to add the method to.
+ * @param entryPoint The method entry point.
+ * @param arguments  The number of arguments for the method.
+ */
+void MemoryObject::definePrivateProtectedMethod(const char *name, RexxBehaviour * behaviour, PCPPM entryPoint, size_t arguments, const char *entryPointName)
+{
+    MethodClass *method = behaviour->defineMethod(name, entryPoint, arguments, entryPointName);
+    method->setPrivate();
+    method->setProtected();
+}
+
+
+/**
  * Add a object to the environment using the provided name.
  *
  * @param name   The name of the new environment entry.
@@ -367,6 +383,7 @@ void MemoryObject::createImage(const char *imageTarget)
 #define AddMethod(name, entryPoint, args) defineMethod(name, currentInstanceBehaviour, CPPM(entryPoint), args, #entryPoint);
 #define AddProtectedMethod(name, entryPoint, args) defineProtectedMethod(name, currentInstanceBehaviour, CPPM(entryPoint), args, #entryPoint);
 #define AddPrivateMethod(name, entryPoint, args) definePrivateMethod(name, currentInstanceBehaviour, CPPM(entryPoint), args, #entryPoint);
+#define AddPrivateProtectedMethod(name, entryPoint, args) definePrivateProtectedMethod(name, currentInstanceBehaviour, CPPM(entryPoint), args, #entryPoint);
 #define AddUnguardedMethod(name, entryPoint, args) defineUnguardedMethod(name, currentInstanceBehaviour, CPPM(entryPoint), args, #entryPoint);
 #define HideMethod(name) currentInstanceBehaviour->hideMethod(name);
 #define RemoveMethod(name) currentInstanceBehaviour->removeMethod(name);
@@ -463,7 +480,7 @@ StartClassDefinition(Class);
         AddProtectedMethod("Delete", RexxClass::deleteMethod, 1);
         AddMethod("Enhanced", RexxClass::enhanced, A_COUNT);
         AddMethod("ID", RexxClass::getId, 0);
-        AddMethod("Inherit", RexxClass::inherit, 2);
+        AddProtectedMethod("Inherit", RexxClass::inherit, 2);
         AddProtectedMethod("MetaClass", RexxClass::getMetaClass, 0);
         AddMethod("Method", RexxClass::method, 1);
         AddMethod("Methods", RexxClass::methods, 1);
@@ -546,9 +563,9 @@ StartClassDefinition(Object);
         AddMethod("InstanceMethod", RexxObject::instanceMethodRexx, 1);
         AddMethod("InstanceMethods", RexxObject::instanceMethodsRexx, 1);
         AddMethod("IdentityHash", RexxObject::identityHashRexx, 0);
-        AddPrivateMethod("Run", RexxObject::run, A_COUNT);
-        AddPrivateMethod("SetMethod", RexxObject::setMethod, 3);
-        AddPrivateMethod("UnsetMethod", RexxObject::unsetMethod, 1);
+        AddPrivateProtectedMethod("Run", RexxObject::run, A_COUNT);
+        AddPrivateProtectedMethod("SetMethod", RexxObject::setMethod, 3);
+        AddPrivateProtectedMethod("UnsetMethod", RexxObject::unsetMethod, 1);
 
     CompleteMethodDefinitions();
 
